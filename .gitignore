@@ -1,0 +1,11 @@
+# OS & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Local test spreadsheets (avoid accidentally pushing private data)
+*.xlsx
+*.xls
+*.csv

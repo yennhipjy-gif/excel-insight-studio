@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExcelInsight Studio — Tự động Phân tích, Insight & Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <!-- Core Client-Side Libraries (100% local data processing) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Top Navigation Header -->
+  <header class="topbar no-print">
+    <div class="topbar-left">
+      <div class="brand" id="brandHomeBtn" title="Về màn hình chính">
+        <div class="brand-logo">
+          <i data-lucide="bar-chart-3"></i>
+        </div>
+        <div class="brand-text">
+          <span class="brand-name">ExcelInsight<span class="brand-accent">Studio</span></span>
+          <span class="brand-tag">Auto EDA • Insights • BI Dashboard</span>
+        </div>
+      </div>
+
+      <div class="file-context hidden" id="fileContext">
+        <div class="context-divider"></div>
+        <div class="file-pill">
+          <i data-lucide="file-spreadsheet"></i>
+          <span id="activeFileName">—</span>
+        </div>
+        <div class="sheet-selector-wrap hidden" id="sheetSelectorWrap">
+          <label for="sheetSelector" class="sr-only">Chọn Sheet</label>
+          <select id="sheetSelector" class="select-compact" title="Chọn Sheet Excel"></select>
+        </div>
+        <span class="badge badge-neutral" id="datasetShapeBadge">0 dòng × 0 cột</span>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn btn-ghost hidden" id="btnUploadNew" title="Tải file Excel/CSV khác">
+        <i data-lucide="upload"></i>
+        <span>Đổi file</span>
+      </button>
+      <button class="btn btn-ghost hidden" id="btnExportMenu" title="Xuất báo cáo & dữ liệu">
+        <i data-lucide="download"></i>
+        <span>Xuất báo cáo</span>
+      </button>
+      <button class="btn btn-ghost" id="btnAiSettings" title="Cấu hình Gemini AI (Tùy chọn)">
+        <i data-lucide="sparkles"></i>
+        <span class="hide-sm">AI Assistant</span>
+      </button>
+      <button class="btn btn-icon" id="btnThemeToggle" title="Chuyển chế độ Sáng / Tối">
+        <i data-lucide="moon" id="themeIcon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Export Dropdown Modal / Popover -->
+  <div class="popover hidden no-print" id="exportPopover">
+    <div class="popover-title">Xuất kết quả phân tích</div>
+    <button class="popover-item" id="exportPrintPdf">
+      <i data-lucide="printer"></i>
+      <div>
+        <div class="popover-item-title">In / Lưu Báo cáo PDF</div>
+        <div class="popover-item-desc">Bố cục sạch đẹp tối ưu cho báo cáo quản trị</div>
+      </div>
+    </button>
+    <button class="popover-item" id="exportStatsExcel">
+      <i data-lucide="table-2"></i>
+      <div>
+        <div class="popover-item-title">Xuất Báo cáo Thống kê (.xlsx)</div>
+        <div class="popover-item-desc">Gồm dữ liệu đã lọc, bảng thống kê & danh sách insight</div>
+      </div>
+    </button>
+    <button class="popover-item" id="exportFilteredCsv">
+      <i data-lucide="file-text"></i>
+      <div>
+        <div class="popover-item-title">Xuất Dữ liệu đã lọc (.csv)</div>
+        <div class="popover-item-desc">Tải về tập dữ liệu theo bộ lọc hiện tại</div>
+      </div>
+    </button>
+    <button class="popover-item" id="exportSummaryMarkdown">
+      <i data-lucide="file-code"></i>
+      <div>
+        <div class="popover-item-title">Xuất Báo cáo Insight (.md)</div>
+        <div class="popover-item-desc">Tóm tắt BLUF & SCR định dạng Markdown</div>
+      </div>
+    </button>
+  </div>
+
+  <!-- LANDING / UPLOAD VIEW -->
+  <main class="landing-view" id="landingView">
+    <div class="landing-hero">
+      <div class="hero-badge">
+        <i data-lucide="shield-check"></i>
+        <span>100% xử lý trực tiếp trên trình duyệt — Dữ liệu không rời khỏi máy bạn</span>
+      </div>
+      <h1>Biến file Excel thành <span class="gradient-text">Thống kê, Insight & Dashboard</span> trong vài giây</h1>
+      <p class="hero-subtitle">
+        Kéo thả file <code>.xlsx</code>, <code>.xls</code> hoặc <code>.csv</code> bất kỳ. Hệ thống tự động nhận diện kiểu dữ liệu, kiểm tra chất lượng, tính thống kê mô tả, phát hiện bất thường & tương quan, sinh báo cáo Insight theo chuẩn BLUF/SCR và dựng Dashboard tương tác.
+      </p>
+
+      <!-- Drag & Drop Zone -->
+      <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Tải lên file Excel hoặc CSV">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv,.tsv" hidden />
+        <div class="dropzone-icon">
+          <i data-lucide="file-up"></i>
+        </div>
+        <div class="dropzone-title">Kéo thả file Excel / CSV vào đây</div>
+        <div class="dropzone-sub">hoặc <span class="link-accent">nhấn để chọn file từ máy tính</span></div>
+        <div class="dropzone-formats">
+          <span>.XLSX</span>
+          <span>.XLS</span>
+          <span>.CSV</span>
+          <span>Nhiều Sheet</span>
+          <span>Tự động nhận diện ngày & tiền tệ</span>
+        </div>
+      </div>
+
+      <!-- Sample Datasets -->
+      <div class="sample-section">
+        <div class="sample-label">Hoặc trải nghiệm ngay với bộ dữ liệu mẫu:</div>
+        <div class="sample-cards">
+          <button class="sample-card" id="btnLoadSampleSales">
+            <div class="sample-card-icon blue"><i data-lucide="shopping-bag"></i></div>
+            <div class="sample-card-body">
+              <div class="sample-card-title">Kinh doanh TMĐT 2025–2026</div>
+              <div class="sample-card-meta">300 đơn hàng • 12 cột • Xu hướng, Pareto, Outlier</div>
+            </div>
+            <i data-lucide="arrow-right" class="sample-arrow"></i>
+          </button>
+
+          <button class="sample-card" id="btnLoadSampleHr">
+            <div class="sample-card-icon emerald"><i data-lucide="users"></i></div>
+            <div class="sample-card-body">
+              <div class="sample-card-title">Nhân sự & Lương thưởng (HR)</div>
+              <div class="sample-card-meta">200 nhân sự • 10 cột • Hiệu suất, Lương, Nghỉ việc</div>
+            </div>
+            <i data-lucide="arrow-right" class="sample-arrow"></i>
+          </button>
+
+          <button class="sample-card" id="btnDownloadSampleXlsx">
+            <div class="sample-card-icon violet"><i data-lucide="file-down"></i></div>
+            <div class="sample-card-body">
+              <div class="sample-card-title">Tải file Excel mẫu (.xlsx)</div>
+              <div class="sample-card-meta">2 Sheet dữ liệu để bạn tự thử kéo thả</div>
+            </div>
+            <i data-lucide="download" class="sample-arrow"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Capabilities Grid -->
+      <div class="feature-grid">
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="activity"></i></div>
+          <h3>Phân tích thống kê sâu</h3>
+          <p>Mean, Median, Std, Q1–Q3, Skewness, phát hiện Outlier (IQR), ma trận tương quan Pearson & chấm điểm chất lượng dữ liệu.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="lightbulb"></i></div>
+          <h3>Tự động sinh Insight</h3>
+          <p>Tóm tắt điều hành BLUF & khung kể chuyện SCR: phát hiện xu hướng tăng/giảm, quy luật Pareto 80/20, phân khúc dẫn đầu & cảnh báo bất thường.</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="layout-dashboard"></i></div>
+          <h3>Dashboard & Biểu đồ thông minh</h3>
+          <p>Tự chọn biểu đồ phù hợp với từng loại dữ liệu + Filter tương tác thời gian thực + Xưởng tự tạo biểu đồ (Chart Studio).</p>
+        </div>
+        <div class="feature-card">
+          <div class="feature-icon"><i data-lucide="file-output"></i></div>
+          <h3>Xuất báo cáo 1-Click</h3>
+          <p>Xuất PDF trình bày quản trị, tải PNG từng biểu đồ, xuất báo cáo thống kê Excel đa sheet hoặc Markdown tổng hợp.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- WORKSPACE / DASHBOARD VIEW -->
+  <div class="workspace-view hidden" id="workspaceView">
+    <!-- Filter & Navigation Bar -->
+    <div class="workspace-toolbar no-print">
+      <nav class="tab-nav" role="tablist">
+        <button class="tab-btn active" data-tab="dashboard" role="tab">
+          <i data-lucide="layout-dashboard"></i>
+          <span>Dashboard</span>
+        </button>
+        <button class="tab-btn" data-tab="insights" role="tab">
+          <i data-lucide="lightbulb"></i>
+          <span>Insights & Storytelling</span>
+          <span class="tab-badge" id="insightCountBadge">0</span>
+        </button>
+        <button class="tab-btn" data-tab="statistics" role="tab">
+          <i data-lucide="sigma"></i>
+          <span>Phân tích Thống kê</span>
+        </button>
+        <button class="tab-btn" data-tab="studio" role="tab">
+          <i data-lucide="sliders-horizontal"></i>
+          <span>Tự tạo Biểu đồ</span>
+        </button>
+        <button class="tab-btn" data-tab="data" role="tab">
+          <i data-lucide="table"></i>
+          <span>Dữ liệu gốc</span>
+        </button>
+      </nav>
+
+      <!-- Global Interactive Filter Bar -->
+      <div class="filter-bar" id="filterBar">
+        <div class="filter-label">
+          <i data-lucide="filter"></i>
+          <span>Lọc nhanh:</span>
+        </div>
+        <div class="filter-controls" id="filterControls"></div>
+        <button class="btn btn-xs btn-ghost hidden" id="btnResetFilters">
+          <i data-lucide="rotate-ccw"></i>
+          <span>Xóa lọc</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Print-only Report Header -->
+    <div class="print-only print-header">
+      <h1 id="printReportTitle">Báo cáo Phân tích Dữ liệu</h1>
+      <p id="printReportMeta"></p>
+    </div>
+
+    <!-- TAB 1: DASHBOARD -->
+    <section class="tab-panel active" id="panel-dashboard">
+      <!-- Primary KPI Strip -->
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <!-- Executive BLUF Banner -->
+      <div class="bluf-card" id="dashboardBlufCard"></div>
+
+      <!-- Metric / Dimension Quick Switcher for Dashboard -->
+      <div class="dashboard-controls no-print" id="dashboardControls">
+        <div class="control-group">
+          <label for="primaryMetricSelect">Chỉ số chính (KPI):</label>
+          <select id="primaryMetricSelect" class="select-input"></select>
+        </div>
+        <div class="control-group">
+          <label for="primaryDimSelect">Phân nhóm theo:</label>
+          <select id="primaryDimSelect" class="select-input"></select>
+        </div>
+        <div class="control-group">
+          <label for="aggMethodSelect">Phép tính:</label>
+          <select id="aggMethodSelect" class="select-input">
+            <option value="sum">Tổng (Sum)</option>
+            <option value="mean">Trung bình (Mean)</option>
+            <option value="median">Trung vị (Median)</option>
+            <option value="count">Số lượng (Count)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Auto-Generated Visual Dashboard Grid -->
+      <div class="chart-grid" id="dashboardChartGrid"></div>
+
+      <!-- Pinned Custom Charts (if any) -->
+      <div class="hidden" id="pinnedChartsSection">
+        <div class="section-header">
+          <h2>Biểu đồ bạn đã ghim</h2>
+        </div>
+        <div class="chart-grid" id="pinnedChartGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: INSIGHTS & DATA STORYTELLING -->
+    <section class="tab-panel" id="panel-insights">
+      <div class="storytelling-layout">
+        <!-- SCR Framework -->
+        <div class="scr-grid" id="scrContainer"></div>
+
+        <!-- Optional Gemini AI Deep-Dive Card -->
+        <div class="ai-insight-card no-print" id="aiInsightSection">
+          <div class="ai-card-header">
+            <div class="ai-title-wrap">
+              <div class="ai-badge"><i data-lucide="sparkles"></i> AI Copilot (Tùy chọn)</div>
+              <h3>Phân tích chuyên sâu & Hỏi đáp dữ liệu với Gemini AI</h3>
+            </div>
+            <button class="btn btn-primary btn-sm" id="btnRunAiDeepDive">
+              <i data-lucide="wand-2"></i>
+              <span>Tạo nhận định AI</span>
+            </button>
+          </div>
+          <div class="ai-ask-row">
+            <input type="text" id="aiQuestionInput" class="text-input" placeholder="Đặt câu hỏi về dữ liệu của bạn (VD: Chiến lược nào để cải thiện lợi nhuận ở nhóm yếu nhất?)..." />
+            <button class="btn btn-secondary" id="btnAskAi">Hỏi AI</button>
+          </div>
+          <div class="ai-output hidden" id="aiOutput"></div>
+          <div class="ai-hint" id="aiKeyHint">
+            Hệ thống Insight tự động bên dưới hoạt động 100% offline không cần API key. Nếu muốn hỏi đáp ngôn ngữ tự nhiên, nhấn nút <strong>AI Assistant</strong> trên thanh công cụ để nhập Gemini API Key cá nhân.
+          </div>
+        </div>
+
+        <!-- Filter Pills for Automated Insights -->
+        <div class="insight-filter-row no-print" id="insightFilterPills">
+          <button class="pill active" data-cat="all">Tất cả</button>
+          <button class="pill" data-cat="trend">Xu hướng</button>
+          <button class="pill" data-cat="pareto">Tập trung & Phân khúc</button>
+          <button class="pill" data-cat="correlation">Tương quan</button>
+          <button class="pill" data-cat="anomaly">Bất thường (Outlier)</button>
+          <button class="pill" data-cat="quality">Chất lượng dữ liệu</button>
+        </div>
+
+        <!-- Detailed Automated Insights List -->
+        <div class="insights-list" id="insightsList"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: STATISTICAL PROFILING -->
+    <section class="tab-panel" id="panel-statistics">
+      <!-- Data Health Overview -->
+      <div class="health-grid" id="healthGrid"></div>
+
+      <!-- Numeric Variables Detailed Table -->
+      <div class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2>Thống kê mô tả biến định lượng (Numeric)</h2>
+            <p class="card-sub">Phân phối, độ phân tán, tứ phân vị (Q1–Q3), độ lệch (Skewness) và số lượng giá trị ngoại lai theo quy tắc 1.5×IQR</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="numericStatsTableWrap"></div>
+      </div>
+
+      <!-- Categorical Variables Summary -->
+      <div class="card section-card">
+        <div class="card-header">
+          <div>
+            <h2>Phân tích biến phân loại & ngày tháng (Categorical / Datetime)</h2>
+            <p class="card-sub">Số giá trị duy nhất, giá trị phổ biến nhất (Mode), tỷ lệ thiếu và mức độ tập trung</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="categoricalStatsTableWrap"></div>
+      </div>
+
+      <!-- Correlation Matrix & Strong Pairs -->
+      <div class="stats-two-col" id="correlationSection">
+        <div class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2>Ma trận tương quan Pearson (r)</h2>
+              <p class="card-sub">Mối quan hệ tuyến tính giữa các biến số (-1 đến +1)</p>
+            </div>
+          </div>
+          <div class="chart-box tall" id="statsCorrHeatmap"></div>
+        </div>
+        <div class="card section-card">
+          <div class="card-header">
+            <div>
+              <h2>Các cặp biến tương quan đáng chú ý</h2>
+              <p class="card-sub">Tự động xếp hạng theo độ mạnh |r|</p>
+            </div>
+          </div>
+          <div id="corrPairsList" class="corr-pairs-list"></div>
+        </div>
+      </div>
+
+      <!-- Column Deep Dive Distribution -->
+      <div class="card section-card">
+        <div class="card-header row-between">
+          <div>
+            <h2>Khám phá phân phối từng cột</h2>
+            <p class="card-sub">Xem Histogram, đường Mean/Median và danh sách giá trị ngoại lai (Outliers)</p>
+          </div>
+          <select id="distColSelect" class="select-input"></select>
+        </div>
+        <div class="stats-two-col">
+          <div class="chart-box" id="statsDistChart"></div>
+          <div id="outlierDetailPanel" class="outlier-panel"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: INTERACTIVE CHART STUDIO -->
+    <section class="tab-panel" id="panel-studio">
+      <div class="studio-layout">
+        <aside class="card studio-sidebar">
+          <h3>Cấu hình biểu đồ</h3>
+          <div class="form-group">
+            <label for="studioChartType">Loại biểu đồ</label>
+            <select id="studioChartType" class="select-input full">
+              <option value="bar">Biểu đồ Cột (Bar)</option>
+              <option value="hbar">Biểu đồ Cột ngang (Horizontal Bar)</option>
+              <option value="line">Biểu đồ Đường (Line)</option>
+              <option value="area">Biểu đồ Miền (Area)</option>
+              <option value="donut">Biểu đồ Tròn / Donut</option>
+              <option value="scatter">Biểu đồ Phân tán (Scatter + Trendline)</option>
+              <option value="boxplot">Biểu đồ Hộp (Boxplot theo nhóm)</option>
+              <option value="treemap">Biểu đồ Treemap</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="studioXCol">Trục X / Nhóm phân loại</label>
+            <select id="studioXCol" class="select-input full"></select>
+          </div>
+          <div class="form-group">
+            <label for="studioYCol">Trục Y / Giá trị đo lường</label>
+            <select id="studioYCol" class="select-input full"></select>
+          </div>
+          <div class="form-group" id="studioAggGroup">
+            <label for="studioAgg">Phép tổng hợp</label>
+            <select id="studioAgg" class="select-input full">
+              <option value="sum">Tổng (Sum)</option>
+              <option value="mean">Trung bình (Average)</option>
+              <option value="median">Trung vị (Median)</option>
+              <option value="count">Đếm số dòng (Count)</option>
+              <option value="max">Giá trị lớn nhất (Max)</option>
+              <option value="min">Giá trị nhỏ nhất (Min)</option>
+            </select>
+          </div>
+          <div class="form-group" id="studioSeriesGroup">
+            <label for="studioSeriesCol">Tách chuỗi / Màu theo (Tùy chọn)</label>
+            <select id="studioSeriesCol" class="select-input full"></select>
+          </div>
+          <div class="form-group" id="studioTopNGroup">
+            <label for="studioTopN">Giới hạn hiển thị</label>
+            <select id="studioTopN" class="select-input full">
+              <option value="10">Top 10</option>
+              <option value="15">Top 15</option>
+              <option value="25">Top 25</option>
+              <option value="0">Hiển thị tất cả</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="studioCustomTitle">Tiêu đề biểu đồ (Tùy chọn)</label>
+            <input type="text" id="studioCustomTitle" class="text-input full" placeholder="Để trống để tự động đặt tiêu đề..." />
+          </div>
+          <div class="studio-actions">
+            <button class="btn btn-primary full" id="btnPinChart">
+              <i data-lucide="pin"></i>
+              <span>Ghim lên Dashboard</span>
+            </button>
+            <button class="btn btn-secondary full" id="btnDownloadStudioPng">
+              <i data-lucide="image"></i>
+              <span>Tải ảnh PNG</span>
+            </button>
+          </div>
+        </aside>
+
+        <div class="card studio-canvas-card">
+          <div class="card-header row-between">
+            <div>
+              <h2 id="studioPreviewTitle">Xem trước biểu đồ</h2>
+              <p class="card-sub" id="studioPreviewSub">Tùy chỉnh trục và phép tính ở bên trái để khám phá dữ liệu</p>
+            </div>
+          </div>
+          <div class="chart-box xl" id="studioChartBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: DATA EXPLORER TABLE -->
+    <section class="tab-panel" id="panel-data">
+      <div class="card section-card">
+        <div class="card-header row-between wrap">
+          <div>
+            <h2>Khám phá dữ liệu chi tiết</h2>
+            <p class="card-sub" id="dataTableMeta">Hiển thị toàn bộ bản ghi theo bộ lọc hiện tại</p>
+          </div>
+          <div class="table-controls">
+            <div class="search-box">
+              <i data-lucide="search"></i>
+              <input type="text" id="tableSearchInput" placeholder="Tìm kiếm trong bảng..." />
+            </div>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chkOnlyOutliers" />
+              <span>Chỉ hiện dòng có Outlier</span>
+            </label>
+            <label class="checkbox-inline">
+              <input type="checkbox" id="chkOnlyMissing" />
+              <span>Chỉ hiện dòng thiếu dữ liệu</span>
+            </label>
+          </div>
+        </div>
+        <div class="table-wrap data-explorer-wrap" id="dataExplorerWrap"></div>
+        <div class="pagination-bar" id="paginationBar"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- AI SETTINGS MODAL -->
+  <div class="modal-backdrop hidden no-print" id="aiModalBackdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3><i data-lucide="sparkles"></i> Cấu hình Gemini AI (Tùy chọn)</h3>
+        <button class="btn btn-icon" id="btnCloseAiModal"><i data-lucide="x"></i></button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Ứng dụng đã tích hợp sẵn bộ máy thống kê & sinh Insight tự động 100% offline. Nếu bạn muốn hỏi đáp ngôn ngữ tự nhiên và nhận tư vấn chiến lược chuyên sâu theo ngành, hãy nhập Gemini API Key (miễn phí tại Google AI Studio).
+        </p>
+        <div class="form-group">
+          <label for="geminiKeyInput">Gemini API Key</label>
+          <input type="password" id="geminiKeyInput" class="text-input full" placeholder="AIzaSy..." />
+          <small class="form-help">Key chỉ lưu trên trình duyệt của bạn (localStorage). Khi gọi AI, ứng dụng chỉ gửi bản tóm tắt thống kê (không gửi toàn bộ file Excel).</small>
+        </div>
+        <div class="form-group">
+          <label for="geminiModelSelect">Model</label>
+          <select id="geminiModelSelect" class="select-input full">
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash (Nhanh & Hiệu quả)</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro (Phân tích sâu)</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnClearAiKey">Xóa Key</button>
+        <button class="btn btn-primary" id="btnSaveAiKey">Lưu cấu hình</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container no-print" id="toastContainer"></div>
+
+  <!-- Modular Classic Scripts (works seamlessly via file:// AND http://) -->
+  <script src="js/sampleData.js"></script>
+  <script src="js/dataEngine.js"></script>
+  <script src="js/statsEngine.js"></script>
+  <script src="js/insightEngine.js"></script>
+  <script src="js/chartEngine.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
