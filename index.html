@@ -38,6 +38,7 @@
           <select id="sheetSelector" class="select-compact" title="Chọn Sheet Excel"></select>
         </div>
         <span class="badge badge-neutral" id="datasetShapeBadge">0 dòng × 0 cột</span>
+        <span class="badge badge-emerald hidden" id="cleanModeBadge" title="Đang phân tích trên bản sao đã làm sạch — dữ liệu gốc vẫn nguyên vẹn">Bản sao sạch</span>
       </div>
     </div>
 
@@ -63,6 +64,13 @@
   <!-- Export Dropdown Modal / Popover -->
   <div class="popover hidden no-print" id="exportPopover">
     <div class="popover-title">Xuất kết quả phân tích</div>
+    <button class="popover-item" id="exportStandaloneHtml">
+      <i data-lucide="globe"></i>
+      <div>
+        <div class="popover-item-title">Xuất Dashboard HTML độc lập (.html)</div>
+        <div class="popover-item-desc">1 file duy nhất chứa KPI, Insight & biểu đồ tương tác</div>
+      </div>
+    </button>
     <button class="popover-item" id="exportPrintPdf">
       <i data-lucide="printer"></i>
       <div>
@@ -256,6 +264,17 @@
             <option value="count">Số lượng (Count)</option>
           </select>
         </div>
+        <div class="control-group hidden" id="granularityGroup">
+          <label for="granularitySelect">Chu kỳ thời gian:</label>
+          <select id="granularitySelect" class="select-input">
+            <option value="auto">Tự động</option>
+            <option value="month">Theo Tháng (MoM)</option>
+            <option value="quarter">Theo Quý (QoQ)</option>
+            <option value="week">Theo Tuần</option>
+            <option value="day">Theo Ngày</option>
+            <option value="year">Theo Năm (YoY)</option>
+          </select>
+        </div>
       </div>
 
       <!-- Auto-Generated Visual Dashboard Grid -->
@@ -301,8 +320,9 @@
         <!-- Filter Pills for Automated Insights -->
         <div class="insight-filter-row no-print" id="insightFilterPills">
           <button class="pill active" data-cat="all">Tất cả</button>
-          <button class="pill" data-cat="trend">Xu hướng</button>
-          <button class="pill" data-cat="pareto">Tập trung & Phân khúc</button>
+          <button class="pill" data-cat="driver">Nguyên nhân (Why)</button>
+          <button class="pill" data-cat="trend">Xu hướng & Mùa vụ</button>
+          <button class="pill" data-cat="pareto">Pareto 80/20</button>
           <button class="pill" data-cat="correlation">Tương quan</button>
           <button class="pill" data-cat="anomaly">Bất thường (Outlier)</button>
           <button class="pill" data-cat="quality">Chất lượng dữ liệu</button>
@@ -317,6 +337,17 @@
     <section class="tab-panel" id="panel-statistics">
       <!-- Data Health Overview -->
       <div class="health-grid" id="healthGrid"></div>
+
+      <!-- Workbook Audit (All Sheets Overview) -->
+      <div class="card section-card hidden" id="workbookAuditCard">
+        <div class="card-header">
+          <div>
+            <h2>Kiểm toán toàn bộ Workbook (Workbook Audit)</h2>
+            <p class="card-sub">Tự động quét tất cả các sheet trong file Excel và đề xuất sheet dữ liệu chính</p>
+          </div>
+        </div>
+        <div class="table-wrap" id="workbookAuditWrap"></div>
+      </div>
 
       <!-- Numeric Variables Detailed Table -->
       <div class="card section-card">
@@ -388,9 +419,10 @@
             <select id="studioChartType" class="select-input full">
               <option value="bar">Biểu đồ Cột (Bar)</option>
               <option value="hbar">Biểu đồ Cột ngang (Horizontal Bar)</option>
+              <option value="pareto">Biểu đồ Pareto 80/20 (Cột + Tích lũy %)</option>
               <option value="line">Biểu đồ Đường (Line)</option>
               <option value="area">Biểu đồ Miền (Area)</option>
-              <option value="donut">Biểu đồ Tròn / Donut</option>
+              <option value="donut">Biểu đồ Tròn / Donut (≤ 4 nhóm)</option>
               <option value="scatter">Biểu đồ Phân tán (Scatter + Trendline)</option>
               <option value="boxplot">Biểu đồ Hộp (Boxplot theo nhóm)</option>
               <option value="treemap">Biểu đồ Treemap</option>
@@ -458,6 +490,56 @@
 
     <!-- TAB 5: DATA EXPLORER TABLE -->
     <section class="tab-panel" id="panel-data">
+      <!-- Non-Destructive Data Cleaning Studio -->
+      <div class="card section-card cleaning-card no-print" id="cleaningStudioCard">
+        <div class="card-header row-between wrap">
+          <div>
+            <h2>Làm sạch dữ liệu không phá hủy (Clean Copy Studio)</h2>
+            <p class="card-sub">Mọi thao tác chỉ áp dụng trên <strong>bản sao mới</strong> — dữ liệu gốc luôn được bảo toàn 100% và có thể hoàn tác bất cứ lúc nào.</p>
+          </div>
+          <div class="cleaning-mode-switch">
+            <span class="badge badge-neutral" id="cleanStatusBadge">Đang xem: Dữ liệu gốc</span>
+          </div>
+        </div>
+        <div class="cleaning-controls">
+          <label class="checkbox-inline">
+            <input type="checkbox" id="cleanDedup" checked />
+            <span>Xóa dòng trùng lặp</span>
+          </label>
+          <label class="checkbox-inline">
+            <input type="checkbox" id="cleanText" checked />
+            <span>Chuẩn hóa chữ hoa/thường & dấu cách thừa</span>
+          </label>
+          <div class="control-group">
+            <label for="cleanNumImpute">Điền ô số trống:</label>
+            <select id="cleanNumImpute" class="select-compact">
+              <option value="median">Trung vị (Median — khuyến nghị)</option>
+              <option value="mean">Trung bình (Mean)</option>
+              <option value="zero">Điền số 0</option>
+              <option value="none">Giữ nguyên</option>
+            </select>
+          </div>
+          <div class="control-group">
+            <label for="cleanCatImpute">Điền phân loại trống:</label>
+            <select id="cleanCatImpute" class="select-compact">
+              <option value="unknown">"Không xác định"</option>
+              <option value="mode">Giá trị phổ biến nhất (Mode)</option>
+              <option value="none">Giữ nguyên</option>
+            </select>
+          </div>
+          <div class="cleaning-actions">
+            <button class="btn btn-primary btn-sm" id="btnApplyClean">
+              <i data-lucide="sparkles"></i>
+              <span>Tạo & Dùng bản sao sạch</span>
+            </button>
+            <button class="btn btn-secondary btn-sm hidden" id="btnUseRawData">
+              <i data-lucide="undo-2"></i>
+              <span>Quay về dữ liệu gốc</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="card section-card">
         <div class="card-header row-between wrap">
           <div>
@@ -525,6 +607,7 @@
   <script src="js/statsEngine.js"></script>
   <script src="js/insightEngine.js"></script>
   <script src="js/chartEngine.js"></script>
+  <script src="js/exportHtml.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
